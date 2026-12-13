@@ -8,6 +8,24 @@
 #include <sys/types.h>
 #include <unistd.h>
 
+struct Header {
+  uint16_t request_api_key;
+  uint16_t request_api_version;
+  uint32_t correlation_id;
+};
+
+struct Body {
+  uint16_t error;
+};
+
+struct Message {
+  uint16_t size;
+
+  Header header;
+  Body body;
+};
+
+/////////////////
 struct Writer {
 
   int len;
@@ -26,20 +44,37 @@ void put32(Writer &w, uint32_t val) {
 
 Writer w;
 
-void createResponse(char *request) {
+void transformHeader(const Header &mh) {
 
+  put32(w, mh.correlation_id); // should come in network endian
+}
+
+void transformResponse(const Message &m) {
   w.len = 0; // reset
   // 1. Message size
   put32(w, 0);
 
+  transformHeader(m.header);
+};
+
+void createResponse(char *request) {
+
   // 2. Message header
+  Message m{};
+
+  Header &mh = m.header;
 
   char *reqHeader = request + 4;
 
-  uint32_t requestId;
-  memcpy(&requestId, reqHeader + 4, 4);
+  memcpy(&mh.request_api_key, reqHeader, 2);
+  memcpy(&mh.request_api_version, reqHeader, 2);
 
-  put32(w, requestId); // should come in network endian
+  mh.request_api_version = ntohs(mh.request_api_version);
+
+  uint32_t correlation_id;
+  memcpy(&mh.correlation_id, reqHeader + 4, 4);
+
+  transformResponse(m);
 }
 
 int main(int argc, char *argv[]) {
