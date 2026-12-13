@@ -1,17 +1,46 @@
 #include <arpa/inet.h>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
 #include <netdb.h>
-#include <string>
 #include <sys/socket.h>
 #include <sys/types.h>
 #include <unistd.h>
 
-struct Message {
-  uint32_t size;
-  uint32_t id;
+struct Writer {
+
+  int len;
+  char buff[1024];
 };
+
+void put16(Writer &w, uint16_t val) {
+  memcpy(w.buff + w.len, &val, 2);
+  w.len += 2;
+};
+
+void put32(Writer &w, uint32_t val) {
+  memcpy(w.buff + w.len, &val, 4);
+  w.len += 4;
+};
+
+Writer w;
+
+void createResponse(char *request) {
+
+  w.len = 0; // reset
+  // 1. Message size
+  put32(w, 0);
+
+  // 2. Message header
+
+  char *reqHeader = request + 4;
+
+  uint32_t requestId;
+  memcpy(&requestId, reqHeader + 4, 4);
+
+  put32(w, requestId); // should come in network endian
+}
 
 int main(int argc, char *argv[]) {
   // Disable output buffering
@@ -77,8 +106,8 @@ int main(int argc, char *argv[]) {
 
   memcpy(&requestId, buffer + 8, 4);
 
-  Message m{htonl(0), htonl(requestId)};
-  send(client_fd, &m, 8, 0);
+  createResponse(buffer);
+  send(client_fd, &w.buff, w.len, 0);
 
   close(client_fd);
   std::cout << "Message received";
