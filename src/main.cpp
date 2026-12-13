@@ -1,3 +1,4 @@
+#include "utils.h"
 #include <arpa/inet.h>
 #include <cstdint>
 #include <cstdlib>
@@ -8,73 +9,30 @@
 #include <sys/types.h>
 #include <unistd.h>
 
-struct Header {
-  uint16_t request_api_key;
-  uint16_t request_api_version;
-  uint32_t correlation_id;
-};
-
-struct Body {
-  uint16_t error;
-};
-
-struct Message {
-  uint16_t size;
-
-  Header header;
-  Body body;
-};
-
-/////////////////
-struct Writer {
-
-  int len;
-  char buff[1024];
-};
-
-void put16(Writer &w, uint16_t val) {
-  memcpy(w.buff + w.len, &val, 2);
-  w.len += 2;
-};
-
-void put32(Writer &w, uint32_t val) {
-  memcpy(w.buff + w.len, &val, 4);
-  w.len += 4;
-};
-
 Writer w;
-
-void transformHeader(const Header &mh) {
-
-  put32(w, mh.correlation_id); // should come in network endian
-}
-
-void transformResponse(const Message &m) {
-  w.len = 0; // reset
-  // 1. Message size
-  put32(w, 0);
-
-  transformHeader(m.header);
-};
 
 void createResponse(char *request) {
 
   // 2. Message header
-  Message m{};
 
-  Header &mh = m.header;
+  Header mh{};
 
   char *reqHeader = request + 4;
 
   memcpy(&mh.request_api_key, reqHeader, 2);
-  memcpy(&mh.request_api_version, reqHeader, 2);
+  mh.request_api_key = ntohs(mh.request_api_key);
 
+  memcpy(&mh.request_api_version, reqHeader, 2);
   mh.request_api_version = ntohs(mh.request_api_version);
 
-  uint32_t correlation_id;
   memcpy(&mh.correlation_id, reqHeader + 4, 4);
 
-  transformResponse(m);
+  w.len = 0; // reset
+  // 1. Message size
+  put32(w, 0);
+
+  putHeader(mh, w);
+  putBody(mh, request, w);
 }
 
 int main(int argc, char *argv[]) {
