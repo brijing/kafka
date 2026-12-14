@@ -13,6 +13,7 @@ Writer w;
 
 void createResponse(char *request) {
 
+  std::cout << "create message one";
   // 2. Message header
 
   Header mh{};
@@ -93,18 +94,52 @@ int main(int argc, char *argv[]) {
   std::cout << "Client connected\n";
 
   char buffer[1024];
+  bool no_len = 1;
+  uint32_t cur_len = 0;
+  uint32_t required_len = 0;
+  char message[1024];
 
-  recv(client_fd, buffer, 12, 0);
+  int by = 0;
+  while (true) {
+    by = recv(client_fd, buffer, 1024, 0);
+    if (by <= 0) {
+      std::cout << std::strerror(errno) << '\n';
+      break;
+    }
 
-  uint32_t requestId;
+    std::cout << "received " << by << " bytes\n";
+    while (true) {
+      if (!no_len && (cur_len + by) >= 4) // we have enough to getrequired_len
+      {
+        no_len = true;
+        memcpy(&required_len, buffer, 4);
+        required_len += 4; // take the size in consideration
+      }
 
-  memcpy(&requestId, buffer + 8, 4);
+      memcpy(message + cur_len, buffer, by);
 
-  createResponse(buffer);
-  send(client_fd, &w.buff, w.len, 0);
+      cur_len += by;
+      if (cur_len >= required_len) // we have enogh
+      {
+        createResponse(message);
 
+        send(client_fd, &w.buff, w.len, 0);
+        if (cur_len > required_len) {
+          memcpy(&message, message + required_len, cur_len - required_len);
+          cur_len = cur_len - required_len;
+        } else {
+          cur_len = 0;
+        }
+        no_len = 0;
+      } else {
+
+        break; // wait for recv
+      }
+    }
+
+    // std::cout << "Message received";
+  }
   close(client_fd);
-  std::cout << "Message received";
   close(server_fd);
   return 0;
 }
