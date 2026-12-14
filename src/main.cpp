@@ -94,7 +94,7 @@ int main(int argc, char *argv[]) {
   std::cout << "Client connected\n";
 
   char buffer[1024];
-  bool no_len = 1;
+  bool no_len = 0;
   uint32_t cur_len = 0;
   uint32_t required_len = 0;
   char message[1024];
@@ -107,24 +107,28 @@ int main(int argc, char *argv[]) {
       break;
     }
 
+    memcpy(message + cur_len, buffer, by);
+    cur_len += by;
     std::cout << "received " << by << " bytes\n";
     while (true) {
-      if (!no_len && (cur_len + by) >= 4) // we have enough to getrequired_len
+      if (!no_len && cur_len >= 4) // we have enough to getrequired_len
+      // u
       {
         no_len = true;
-        memcpy(&required_len, buffer, 4);
+        memcpy(&required_len, message, 4);
+        required_len = ntohl(required_len);
         required_len += 4; // take the size in consideration
       }
 
-      memcpy(message + cur_len, buffer, by);
-
-      cur_len += by;
+      std::cout << "cur_len _ required: " << cur_len << " " << required_len
+                << "\n";
       if (cur_len >= required_len) // we have enogh
       {
         createResponse(message);
 
         send(client_fd, &w.buff, w.len, 0);
         if (cur_len > required_len) {
+          std::cout << "daaa" << " " << cur_len - required_len << "\n";
           memcpy(&message, message + required_len, cur_len - required_len);
           cur_len = cur_len - required_len;
         } else {
