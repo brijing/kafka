@@ -22,17 +22,18 @@ void createResponse(char *request) {
   memcpy(&mh.request_api_key, reqHeader, 2);
   mh.request_api_key = ntohs(mh.request_api_key);
 
-  memcpy(&mh.request_api_version, reqHeader, 2);
+  memcpy(&mh.request_api_version, reqHeader + 2, 2);
   mh.request_api_version = ntohs(mh.request_api_version);
 
   memcpy(&mh.correlation_id, reqHeader + 4, 4);
 
   w.len = 0; // reset
-  // 1. Message size
+  // 1. Message size (placeholder, will replace with actual value)
   put32(w, 0);
 
   putHeader(mh, w);
   putBody(mh, request, w);
+  putSize(mh, w);
 }
 
 int main(int argc, char *argv[]) {
