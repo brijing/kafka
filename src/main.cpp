@@ -13,7 +13,6 @@ Writer w;
 
 void createResponse(char *request) {
 
-  std::cout << "create message one";
   // 2. Message header
 
   Header mh{};
@@ -101,7 +100,7 @@ int main(int argc, char *argv[]) {
 
   int by = 0;
   while (true) {
-    by = recv(client_fd, buffer, 1024, 0);
+    by = recv(client_fd, buffer, 20, 0);
     if (by <= 0) {
       std::cout << std::strerror(errno) << '\n';
       break;
@@ -120,15 +119,13 @@ int main(int argc, char *argv[]) {
         required_len += 4; // take the size in consideration
       }
 
-      std::cout << "cur_len _ required: " << cur_len << " " << required_len
-                << "\n";
       if (cur_len >= required_len) // we have enogh
       {
         createResponse(message);
 
         send(client_fd, &w.buff, w.len, 0);
+        std::cout << "sent a response\n";
         if (cur_len > required_len) {
-          std::cout << "daaa" << " " << cur_len - required_len << "\n";
           memcpy(&message, message + required_len, cur_len - required_len);
           cur_len = cur_len - required_len;
         } else {
